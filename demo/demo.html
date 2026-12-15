@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>列选复制 · 演示页</title>
+  <style>
+    body { margin: 0; background: #f3f6fb; color: #16283e; font: 14px/1.6 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .page { max-width: 980px; margin: 32px auto; padding: 0 20px 60px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    .lead { color: #5d7189; margin: 0 0 22px; font-size: 13px; }
+    .card { background: #fff; border: 1px solid #e1e9f3; border-radius: 12px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(22, 40, 62, .05); margin-bottom: 18px; }
+    .card h2 { font-size: 14px; margin: 0 0 12px; color: #2a4a70; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { border: 1px solid #e6edf6; padding: 9px 12px; text-align: center; }
+    th { background: #f7fafd; color: #33506f; font-weight: 600; }
+    td.name { text-align: left; }
+    tr:hover td { background: #f6faff; }
+    .tips { font-size: 12.5px; color: #5d7189; }
+    .tips b { color: #0c66d6; }
+    kbd { padding: 0 5px; font: 11px/1.7 ui-monospace, Consolas, monospace; background: #e9f0f8; border: 1px solid #d3dfee; border-bottom-width: 2px; border-radius: 4px; }
+    .cols3 p { margin: 6px 0; }
+    .row { display: grid; grid-template-columns: 180px 180px 1fr; gap: 18px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <h1>列选复制 · 演示页</h1>
+    <p class="lead">按住 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> 再用鼠标左键拖出一个矩形框，松开即自动复制到剪贴板。</p>
+
+    <div class="card">
+      <h2>表格：纵向选一列 = 一行一个值，无多余空格（示例数据均为虚构）</h2>
+      <table id="orders">
+        <thead>
+          <tr><th>日期</th><th>商品</th><th>销量</th><th>单价（元）</th><th>小计（元）</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>2026-03-02</td><td>笔记本</td><td>12</td><td>15.80</td><td>189.60</td></tr>
+          <tr><td>2026-03-03</td><td>保温杯</td><td>8</td><td>29.50</td><td>236.00</td></tr>
+          <tr><td>2026-03-04</td><td>帆布袋</td><td>21</td><td>19.90</td><td>417.90</td></tr>
+          <tr><td>2026-03-05</td><td>台灯</td><td>6</td><td>42.00</td><td>252.00</td></tr>
+          <tr><td>2026-03-06</td><td>文件夹</td><td>9</td><td>6.80</td><td>61.20</td></tr>
+          <tr><td>2026-03-07</td><td>水杯</td><td>14</td><td>12.50</td><td>175.00</td></tr>
+          <tr><td>2026-03-08</td><td>便签纸</td><td>18</td><td>4.50</td><td>81.00</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>单元格内多行文字：按视觉行保留</h2>
+      <table>
+        <thead><tr><th>订单</th><th>收货信息（两行）</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr><td>A-1001</td><td class="name">张先生 / 138****0001<br>上海市示例路 1 号</td><td>已付款</td></tr>
+          <tr><td>A-1002</td><td class="name">李女士 / 138****0002<br>北京市示例路 2 号</td><td>待发货</td></tr>
+          <tr><td>A-1003</td><td class="name">王先生 / 138****0003<br>广州市示例路 3 号</td><td>已完成</td></tr>
+        </tbody>
+      </table>
+      <p class="tips">提示：把这个表格的「收货信息（两行）」这一列框起来，多行单元格会得到两行（和 Firefox 的视觉效果一致）。</p>
+    </div>
+
+    <div class="card cols3">
+      <h2>普通多栏文字：框选任意一列</h2>
+      <div class="row">
+        <div><p>苹果 Apple</p><p>香蕉 Banana</p><p>樱桃 Cherry</p></div>
+        <div><p>10.5 元</p><p>20.5 元</p><p>30.5 元</p></div>
+        <div><p>这里是一段用来测试矩形选择的普通文字。拖动时选区矩形可以任意调整宽度和高度，只有中心点落在框里的字符会被复制。</p></div>
+      </div>
+    </div>
+
+    <p class="tips"><b>Esc</b> 取消选择；拖动时滚动鼠标滚轮可滚动页面，选区会跟着延伸。</p>
+  </div>
+  <script src="../content.js"></script>
+</body>
+</html>

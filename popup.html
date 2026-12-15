@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>列选复制 · ColumnCopy</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="head">
+      <img class="logo" src="icons/icon48.png" alt="" width="40" height="40">
+      <div>
+        <h1>列选复制</h1>
+        <p class="sub">ColumnCopy · 像编辑器一样纵向选文字</p>
+      </div>
+    </header>
+
+    <label class="row switch" for="enabled">
+      <span class="row-label">启用插件</span>
+      <input type="checkbox" id="enabled">
+      <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+    </label>
+
+    <div class="field">
+      <label class="row-label" for="trigger">触发方式</label>
+      <select id="trigger">
+        <option value="Ctrl+Alt">Ctrl + Alt + 左键拖动（推荐）</option>
+        <option value="Ctrl">Ctrl + 左键拖动（最像 Firefox）</option>
+        <option value="Alt">Alt + 左键拖动</option>
+        <option value="Ctrl+Shift">Ctrl + Shift + 左键拖动</option>
+        <option value="MiddleButton">鼠标中键拖动</option>
+      </select>
+    </div>
+
+    <p class="hint">
+      按住触发键拖出矩形框，<b>松开即自动复制</b>。拖动时滚轮可滚动页面，
+      <kbd>Esc</kbd> 取消。表格跨列时会用制表符 <kbd>Tab</kbd> 分隔，可直接粘进 Excel；单列复制则是干净的一行一个值。
+    </p>
+    <p class="hint muted">修改即时生效，已打开的页面无需刷新。</p>
+
+    <button class="inject-btn" id="injectBtn" type="button">在当前页面启用列选复制</button>
+    <p class="hint muted" id="injectMsg">有些浏览器加载已解压扩展后不会自动注入脚本，点一下这个按钮即可给当前标签页手动启用。</p>
+
+    <footer class="foot">
+      <span id="status" class="status">已保存</span>
+      <span class="ver">v1.1.4 · MIT</span>
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
