@@ -4,7 +4,7 @@
 
 专为「从后台表格里复制一列数据」这种场景设计：选出来的是**干净的一行一个值**，不会像某些表格工具那样塞进一堆对齐空格；跨多列时自动用制表符（Tab）分隔，可以直接贴进 Excel / WPS 按列落位。
 
-> 当前版本 **v1.1.4** · Manifest V3 · 零依赖 · MIT · 不联网、不收集任何数据
+> 当前版本 **v1.1.5** · Manifest V3 · 零依赖 · MIT · 不联网、不收集任何数据
 
 ---
 
@@ -17,7 +17,7 @@
 - ✅ **支持内嵌 iframe 后台**：`content_scripts` 开启 `all_frames`，后台兜底注入与弹窗手动注入也都带 `allFrames`，对「左侧菜单 + iframe 内容区」的后台同样生效
 - ✅ **松开鼠标自动复制**，底部 toast 提示「已复制 N 行 · M 个字符」
 - ✅ **触发方式可配置**：`Ctrl+Alt+拖动`（默认）、`Ctrl+拖动`、`Alt+拖动`、`Ctrl+Shift+拖动`、鼠标中键拖动
-- ✅ **拖动时滚轮滚动**：选区随页面滚动延伸；`Esc` 取消
+- ✅ **拖动时滚轮滚动**：按住触发键（含 `Ctrl`）时滚轮不会缩放页面，而是滚动鼠标下的内部滚动容器或页面本身；选区随内容延伸，滚出视口的行也会一起复制；`Esc` 取消
 - ✅ **悬浮层用 Shadow DOM 隔离**，不污染页面样式、不干扰页面脚本
 - ✅ 修改配置即时生效，已打开的页面无需刷新
 - ✅ **双重注入兜底**：除声明式 `content_scripts` 外，后台在页面加载完成时还会用 `chrome.scripting` 主动注入一次（`allFrames`）；弹窗里另有 **「在当前页面启用列选复制」** 按钮，遇到不自动注入的 Chromium 发行版可一键手动注入所有 frame
@@ -113,6 +113,7 @@
 - 入选字符按垂直中心 `cy` 分行、行内按 `left` 排序拼接；同一行跨 `td/th` 时插入 `\t`；每行 `trim()`，丢弃空行
 - 通过 `navigator.clipboard.writeText` 写入剪贴板，失败时回退到 `GM_setClipboard`（用户脚本环境）或隐藏 `textarea` + `execCommand('copy')`
 - 每个文档用 `<html data-column-copy-ready>` 作为「已注入且初始化完成」的守卫，重复注入会直接跳过
+- 拖动中滚轮由脚本接管：抑制页面缩放，滚动量优先作用于鼠标下的 `overflow` 内部容器、到边后向外层容器 / 窗口冒泡；起点按总滚动量反向偏移钉在内容上。起点在内部滚动容器里时，文字提取限定在该容器子树（不误选容器外元素），悬浮选框裁剪到容器可视区
 
 为什么不用 `caretRangeFromPoint` / `caretPositionFromPoint`：逐字符 Range 对比例字体、空白字符、表格内边距和选区边缘更稳定，也不依赖 Chromium 各版本 caret API 的命名差异（例如 `caretRangeAtPoint` 在 Chromium 中并不存在）。
 
@@ -160,7 +161,7 @@ npx serve .        # 或 python -m http.server 8000
 - 不进入 Shadow DOM 内部文本
 - Canvas / 图片 / PDF 查看器内的文字不支持
 - 输入框 `input / textarea / contenteditable` 内不触发，避免干扰输入
-- 虚拟滚动 / 分页表格只能复制当前已渲染的行
+- 虚拟滚动 / 分页表格只能复制当前已渲染（仍在 DOM 中）的行；普通 `overflow` 滚动容器内滚出视口的行在 v1.1.5+ 仍可复制
 - 长文本折行按视觉行拆分（与 Firefox 一致）
 - 选中后字符高亮约 0.4 秒后淡出（文字已写入剪贴板）
 

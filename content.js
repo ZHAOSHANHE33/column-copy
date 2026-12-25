@@ -23,6 +23,11 @@
   let startClientY = 0;
   let startScrollX = 0;
   let startScrollY = 0;
+  // 拖动开始后滚动过的元素 → 其起始 scrollTop/Left（含页面内部的 overflow 滚动容器）
+  let trackedScroll = new Map();
+  // 起点所在的内部滚动容器：提取文字时限定在其 DOM 子树内（滚动出视口的历史行仍算，
+  // 但容器外恰好被逻辑选区覆盖的页面元素不算）
+  let selectionScope = null;
   let curX = 0;
   let curY = 0;
   let rafId = 0;
@@ -139,9 +144,64 @@
 
   // ---------------------------------------------------------------- 选区框
 
+  // 查找滚动容器（页面内部的 overflow:auto/scroll 元素）
+  function isScrollableEl(el) {
+    if (!(el instanceof Element)) return false;
+    if (el === document.documentElement || el === document.body) return false;
+    const cs = getComputedStyle(el);
+    const canY = /(auto|scroll|overlay)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1;
+    const canX = /(auto|scroll|overlay)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
+    return canY || canX;
+  }
+
+  function nextScrollableAncestor(el) {
+    let p = el ? el.parentElement : null;
+    while (p && p !== document.documentElement && p !== document.body) {
+      if (isScrollableEl(p)) return p;
+      p = p.parentElement;
+    }
+    return null;
+  }
+
+  function findScrollParent(target, x, y) {
+    let el = target instanceof Element ? target : null;
+    if (!el) {
+      const hit = document.elementFromPoint(x, y);
+      el = hit instanceof Element ? hit : null;
+    }
+    while (el && el !== document.documentElement && el !== document.body) {
+      if (isScrollableEl(el)) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+
+  // 按下鼠标时，记下鼠标所在滚动容器链的起始滚动位置
+  function rememberScrollBaselines(target) {
+    trackedScroll = new Map();
+    let el = target instanceof Element ? target : null;
+    while (el && el !== document.documentElement && el !== document.body) {
+      if (isScrollableEl(el)) trackedScroll.set(el, { top: el.scrollTop, left: el.scrollLeft });
+      el = el.parentElement;
+    }
+  }
+
+  // 页面窗口 + 所有被滚动容器自起始以来的总滚动量：用来把起点“钉”在内容上
+  function scrollShift() {
+    let dx = window.scrollX - startScrollX;
+    let dy = window.scrollY - startScrollY;
+    for (const [el, base] of trackedScroll) {
+      if (!el.isConnected) continue;
+      dx += el.scrollLeft - base.left;
+      dy += el.scrollTop - base.top;
+    }
+    return { dx, dy };
+  }
+
   function currentRect() {
-    const sx = startClientX - (window.scrollX - startScrollX);
-    const sy = startClientY - (window.scrollY - startScrollY);
+    const shift = scrollShift();
+    const sx = startClientX - shift.dx;
+    const sy = startClientY - shift.dy;
     return {
       left: Math.min(sx, curX),
       top: Math.min(sy, curY),
@@ -150,9 +210,38 @@
     };
   }
 
+  // 内部滚动容器在视口中的可视区域（用于裁剪绘制出来的选区框）
+  function selectionClipRect() {
+    if (!selectionScope || !selectionScope.isConnected) return null;
+    const r = selectionScope.getBoundingClientRect();
+    const left = r.left + selectionScope.clientLeft;
+    const top = r.top + selectionScope.clientTop;
+    return {
+      left,
+      top,
+      right: Math.min(r.right, left + selectionScope.clientWidth),
+      bottom: Math.min(r.bottom, top + selectionScope.clientHeight),
+    };
+  }
+
+  function clipToScope(r) {
+    const c = selectionClipRect();
+    if (!c) return r;
+    return {
+      left: Math.max(r.left, c.left),
+      top: Math.max(r.top, c.top),
+      right: Math.min(r.right, c.right),
+      bottom: Math.min(r.bottom, c.bottom),
+    };
+  }
+
   function drawBox() {
     ensureUi();
-    const r = currentRect();
+    const r = clipToScope(currentRect());
+    if (r.right <= r.left || r.bottom <= r.top) {
+      boxEl.style.display = 'none';
+      return;
+    }
     boxEl.style.display = 'block';
     boxEl.style.left = `${r.left}px`;
     boxEl.style.top = `${r.top}px`;
@@ -211,7 +300,11 @@
     const maxX = rect.right;
     const minY = rect.top;
     const maxY = rect.bottom;
-    const root = document.body || document.documentElement;
+    // 起点在内部滚动容器里时，只从该容器的子树中提取：
+    // 滚出容器视口的历史行仍然保留，容器外被逻辑选区覆盖的元素不会误选。
+    const root = (selectionScope && selectionScope.isConnected)
+      ? selectionScope
+      : (document.body || document.documentElement);
     const items = [];
     if (!root) return { text: '', lines: 0, chars: 0, items };
 
@@ -383,6 +476,8 @@
     startClientY = curY = e.clientY;
     startScrollX = window.scrollX;
     startScrollY = window.scrollY;
+    rememberScrollBaselines(e.target);
+    selectionScope = findScrollParent(e.target, e.clientX, e.clientY);
     ensureUi();
     clearTimeout(flashTimer);
     flashEl.textContent = '';
@@ -447,8 +542,51 @@
   }
 
   function onWheel(e) {
-    // 拖动时按住 Ctrl 滚轮不要触发页面缩放；普通滚轮照常滚动页面，选区会跟着延伸。
-    if (selecting && (e.ctrlKey || e.metaKey)) e.preventDefault();
+    if (!selecting) return;
+
+    // 拖动期间滚轮统一由我们接管：
+    // 1) 阻止浏览器默认行为（尤其 Ctrl+滚轮触发的页面缩放），
+    // 2) 手动滚动鼠标下的内部滚动容器，滚到边界后继续向外层容器 / 窗口冒泡，
+    // 3) 选区起点按滚动量反向偏移，框选范围就能覆盖滚动前的内容。
+    e.preventDefault();
+    e.stopPropagation();
+
+    let remX = e.deltaX;
+    let remY = e.deltaY;
+    if (e.deltaMode === 1) {
+      // 按行滚动（Firefox / 部分鼠标驱动）
+      remX *= 20;
+      remY *= 20;
+    } else if (e.deltaMode === 2) {
+      // 按页滚动
+      remX *= window.innerHeight;
+      remY *= window.innerHeight;
+    }
+
+    let el = findScrollParent(e.target, curX, curY);
+    while (el && (remX !== 0 || remY !== 0)) {
+      if (!trackedScroll.has(el)) {
+        trackedScroll.set(el, { top: el.scrollTop, left: el.scrollLeft });
+      }
+      const beforeTop = el.scrollTop;
+      const beforeLeft = el.scrollLeft;
+
+      if (remY !== 0 && el.scrollHeight > el.clientHeight + 1) {
+        el.scrollTop = beforeTop + remY;
+        remY -= el.scrollTop - beforeTop; // 实际滚动了多少就从剩余量里扣掉
+      }
+      if (remX !== 0 && el.scrollWidth > el.clientWidth + 1) {
+        el.scrollLeft = beforeLeft + remX;
+        remX -= el.scrollLeft - beforeLeft;
+      }
+      el = nextScrollableAncestor(el);
+    }
+
+    if (remX !== 0 || remY !== 0) {
+      window.scrollBy(remX, remY);
+    }
+
+    scheduleBox();
   }
 
   function init() {

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "列选复制 · ColumnCopy",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "description": "像 Firefox 一样按住 Ctrl+Alt（可配置）拖出矩形框，按列纵向复制网页文字，干净不带多余空格。",
   "permissions": [
     "storage",
